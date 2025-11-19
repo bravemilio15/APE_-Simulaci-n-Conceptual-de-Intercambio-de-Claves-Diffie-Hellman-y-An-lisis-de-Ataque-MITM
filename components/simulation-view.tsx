@@ -35,27 +35,33 @@ export function SimulationView({ config, onBack }: SimulationViewProps) {
       config.mode === 'attack'
     );
     setCalculations(result);
+    setCurrentStep(0);
+    setIsPlaying(false);
   }, [config]);
 
   useEffect(() => {
     if (isPlaying && currentStep < steps.length - 1) {
       const timer = setTimeout(() => {
         setCurrentStep((prev) => prev + 1);
-      }, 2000);
+      }, 2500); // Increased delay for better visualization
       return () => clearTimeout(timer);
-    } else if (currentStep === steps.length - 1) {
+    } else if (isPlaying && currentStep >= steps.length - 1) {
       setIsPlaying(false);
     }
   }, [isPlaying, currentStep, steps.length]);
 
   if (!calculations) return null;
 
-  const showAlicePublic = currentStepData.showAlicePublic;
-  const showBobPublic = currentStepData.showBobPublic;
-  const showAliceShared = currentStepData.showAliceShared;
-  const showBobShared = currentStepData.showBobShared;
-  const showMalloryPublic = currentStepData.showMalloryPublic;
-  const showMalloryShared = currentStepData.showMalloryShared;
+  const { alice: aliceState, bob: bobState, mallory: malloryState, packet } = currentStepData;
+
+  const getPacketValue = (label: string) => {
+    if (label === 'A') return calculations.alicePublic;
+    if (label === 'B') return calculations.bobPublic;
+    if (label.includes('M')) return isAttackMode ? calculations.malloryPublicForBob! : 0;
+    return 0;
+  }
+
+  const finalStep = currentStep === steps.length - 1;
 
   const handlePrevious = () => {
     if (currentStep > 0) {
@@ -107,116 +113,54 @@ export function SimulationView({ config, onBack }: SimulationViewProps) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 10 }}
           transition={{ duration: 0.3 }}
-          className="p-6 rounded-xl border-2 border-primary/20 bg-primary/5"
+          className="p-6 rounded-xl border-2 border-primary/20 bg-primary/5 min-h-[100px]"
         >
           <h2 className="text-xl font-bold mb-2">{currentStepData.title}</h2>
           <p className="text-muted-foreground">{currentStepData.description}</p>
         </motion.div>
       </AnimatePresence>
 
-      <div className="relative">
+      <div className="relative min-h-[420px]">
         {/* Animated Packets Layer */}
         <div className="absolute inset-0 pointer-events-none" style={{ height: '400px' }}>
           <AnimatePresence>
-            {/* Show packets during exchange step (step 2) */}
-            {currentStep === 2 && !isAttackMode && (
-              <>
-                <AnimatedPacket
-                  key="alice-to-bob"
-                  value={calculations.alicePublic}
-                  from="alice"
-                  to="bob"
-                  show={true}
-                  label="A"
-                />
-                <AnimatedPacket
-                  key="bob-to-alice"
-                  value={calculations.bobPublic}
-                  from="bob"
-                  to="alice"
-                  show={true}
-                  label="B"
-                />
-              </>
-            )}
-            
-            {/* Attack mode packets with interception */}
-            {currentStep === 2 && isAttackMode && (
-              <>
-                <AnimatedPacket
-                  key="alice-to-mallory"
-                  value={calculations.alicePublic}
-                  from="alice"
-                  to="mallory"
-                  show={true}
-                  label="A (interceptado)"
-                  isIntercepted={true}
-                />
-                <AnimatedPacket
-                  key="mallory-to-bob"
-                  value={calculations.malloryPublicForBob!}
-                  from="mallory"
-                  to="bob"
-                  show={true}
-                  label="M (falso)"
-                  isIntercepted={true}
-                />
-              </>
+            {packet?.visible && (
+              <AnimatedPacket
+                key={`${packet.from}-${packet.to}-${currentStep}`}
+                value={getPacketValue(packet.label)}
+                from={packet.from}
+                to={packet.to}
+                show={packet.visible}
+                label={packet.label}
+                isIntercepted={packet.intercepted}
+              />
             )}
           </AnimatePresence>
         </div>
 
         {/* Main Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Alice */}
           <ParticipantCard
             name="Alice"
             color="alice"
             secret={config.aliceSecret}
-            publicValue={showAlicePublic ? calculations.alicePublic : undefined}
-            sharedKey={showAliceShared ? calculations.aliceShared : undefined}
-            calculations={
-              showAlicePublic
-                ? [
-                    `A = g^a mod p`,
-                    `A = ${config.g}^${config.aliceSecret} mod ${config.p} = ${calculations.alicePublic}`,
-                    ...(showAliceShared
-                      ? [
-                          `K = B^a mod p`,
-                          `K = ${isAttackMode ? calculations.malloryPublicForAlice : calculations.bobPublic}^${config.aliceSecret} mod ${config.p} = ${calculations.aliceShared}`,
-                        ]
-                      : []),
-                  ]
-                : []
-            }
+            calculations={calculations}
+            displayState={aliceState}
+            isAttackMode={isAttackMode}
+            p={config.p}
+            g={config.g}
           />
 
-          {/* Center - Mallory (Attack Mode) or Channel */}
           {isAttackMode ? (
             <ParticipantCard
               name="Mallory"
               color="mallory"
               secret={config.mallorySecret}
-              publicValue={showMalloryPublic ? calculations.malloryPublicForAlice : undefined}
-              sharedKey={
-                showMalloryShared
-                  ? calculations.mallorySharedWithAlice
-                  : undefined
-              }
-              calculations={
-                showMalloryPublic
-                  ? [
-                      `M = g^m mod p`,
-                      `M = ${config.g}^${config.mallorySecret} mod ${config.p} = ${calculations.malloryPublicForAlice}`,
-                      ...(showMalloryShared
-                        ? [
-                            `K_A = A^m mod p = ${calculations.mallorySharedWithAlice}`,
-                            `K_B = B^m mod p = ${calculations.mallorySharedWithBob}`,
-                          ]
-                        : []),
-                    ]
-                  : []
-              }
+              calculations={calculations}
+              displayState={malloryState}
+              isAttackMode={isAttackMode}
+              p={config.p}
+              g={config.g}
             />
           ) : (
             <motion.div 
@@ -235,27 +179,15 @@ export function SimulationView({ config, onBack }: SimulationViewProps) {
             </motion.div>
           )}
 
-          {/* Bob */}
           <ParticipantCard
             name="Bob"
             color="bob"
             secret={config.bobSecret}
-            publicValue={showBobPublic ? calculations.bobPublic : undefined}
-            sharedKey={showBobShared ? calculations.bobShared : undefined}
-            calculations={
-              showBobPublic
-                ? [
-                    `B = g^b mod p`,
-                    `B = ${config.g}^${config.bobSecret} mod ${config.p} = ${calculations.bobPublic}`,
-                    ...(showBobShared
-                      ? [
-                          `K = A^b mod p`,
-                          `K = ${isAttackMode ? calculations.malloryPublicForBob : calculations.alicePublic}^${config.bobSecret} mod ${config.p} = ${calculations.bobShared}`,
-                        ]
-                      : []),
-                  ]
-                : []
-            }
+            calculations={calculations}
+            displayState={bobState}
+            isAttackMode={isAttackMode}
+            p={config.p}
+            g={config.g}
           />
         </div>
       </div>
@@ -271,7 +203,7 @@ export function SimulationView({ config, onBack }: SimulationViewProps) {
       />
 
       <AnimatePresence>
-        {showAliceShared && showBobShared && (
+        {finalStep && (
           <motion.div 
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -286,9 +218,9 @@ export function SimulationView({ config, onBack }: SimulationViewProps) {
                   <p className="text-muted-foreground">
                     Clave de Alice: {calculations.aliceShared} | Clave de Bob: {calculations.bobShared}
                   </p>
-                  <p className="text-sm text-muted-foreground">
-                    Mallory ha establecido claves separadas con Alice ({calculations.mallorySharedWithAlice}) 
-                    y Bob ({calculations.mallorySharedWithBob}), permitiendo la intercepción de todas las comunicaciones.
+                  <p className="text-sm">
+                    Mallory ha establecido una clave con Alice ({calculations.mallorySharedWithAlice}) 
+                    y otra con Bob ({calculations.mallorySharedWithBob}), interceptando la comunicación.
                   </p>
                 </div>
               ) : null
