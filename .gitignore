@@ -1,0 +1,75 @@
+# Node modules
+node_modules/
+
+# Next.js build output
+.next/
+out/
+dist/
+build/
+
+# Next.js cache
+.next/cache/
+
+# Log files
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Runtime files
+*.pid
+*.seed
+*.pid.lock
+
+# Environment variables
+.env
+.env.*.local
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# TypeScript
+*.tsbuildinfo
+
+# Editor directories and files
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Coverage
+coverage/
+
+# Cache
+.cache/
+.turbo/
+.parcel-cache/
+
+# Bundler / package manager
+.pnp/
+.pnp.js
+
+# Yarn v2/v3 (keep important .yarn files but ignore the rest)
+.yarn/cache/
+.yarn/build-state.yml
+.yarn/unplugged/
+.yarn/install-state.gz
+
+# pnpm store
+.pnpm-store/
+
+# Vercel/Now
+.vercel/
+.now/
+
+# Local env overrides (untracked by default)
+.env.local
+
+# Misc
+*.orig
